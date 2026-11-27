@@ -588,7 +588,8 @@
 
   const SWIPE_THRESHOLD_PX = 40;
   const HOLD_MS = 500;
-  const DOUBLE_TAP_MS = 300;
+  const DOUBLE_TAP_MS = 400; // generous: slow tablets deliver taps late
+  const MOVE_CANCELS_HOLD_PX = 15; // a finger that moves this far isn't holding
 
   let pointerStartX = 0;
   let pointerStartY = 0;
@@ -644,7 +645,11 @@
     );
   }
 
+  let activePointer = null; // the one finger being tracked; others are ignored
+
   function onPointerDown(e) {
+    if (!e.isPrimary) return; // a second finger shouldn't restart the gesture
+    activePointer = e.pointerId;
     pointerStartX = e.clientX;
     pointerStartY = e.clientY;
     pointerStartTime = Date.now();
@@ -656,7 +661,17 @@
     }, HOLD_MS);
   }
 
+  // Moving the finger means a swipe, not a press-and-hold.
+  function onPointerMove(e) {
+    if (e.pointerId !== activePointer) return;
+    if (Math.hypot(e.clientX - pointerStartX, e.clientY - pointerStartY) > MOVE_CANCELS_HOLD_PX) {
+      clearTimeout(holdTimer);
+    }
+  }
+
   function onPointerUp(e) {
+    if (e.pointerId !== activePointer) return;
+    activePointer = null;
     clearTimeout(holdTimer);
     if (holdFired) return; // the long-press already handled this gesture
 
@@ -691,8 +706,16 @@
 
   function initGestures() {
     document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("pointermove", onPointerMove);
     document.addEventListener("pointerup", onPointerUp);
-    document.addEventListener("pointercancel", () => clearTimeout(holdTimer));
+    document.addEventListener("pointercancel", (e) => {
+      if (e.pointerId !== activePointer) return;
+      activePointer = null;
+      clearTimeout(holdTimer);
+    });
+    // A long press would otherwise open the browser's own image menu, which
+    // cancels the touch.
+    document.addEventListener("contextmenu", (e) => e.preventDefault());
     // Stops the browser's native "drag this image" behavior from hijacking
     // mouse-drag swipes (touch isn't affected by this, but a mouse is).
     document.addEventListener("dragstart", (e) => e.preventDefault());

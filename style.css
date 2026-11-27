@@ -9,7 +9,15 @@ html, body {
   font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   user-select: none;
   -webkit-user-select: none;
+  /* The page handles every touch itself. Without this, the browser treats a
+     sideways finger as a scroll attempt and cancels the touch mid-swipe. */
+  touch-action: none;
+  -webkit-touch-callout: none;          /* no long-press image menu */
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
 }
+
+.photo { -webkit-user-drag: none; pointer-events: none; }
 
 #frame {
   position: absolute;
